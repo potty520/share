@@ -8,6 +8,7 @@ import com.share.share.dto.ApiSaveRequest;
 import com.share.share.dto.ApiTestRequest;
 import com.share.share.entity.ShareApi;
 import com.share.share.service.ShareApiService;
+import com.share.share.service.ShareApiWordService;
 import com.share.share.service.ShareCallStatService;
 import com.share.share.support.PageResult;
 import jakarta.validation.Valid;
@@ -18,10 +19,15 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
 
@@ -35,6 +41,7 @@ import java.util.Map;
 public class ShareApiController {
 
     private final ShareApiService shareApiService;
+    private final ShareApiWordService shareApiWordService;
     private final ShareCallStatService callStatService;
 
     /** 共享服务分页列表：keyword / status / catalogId。 */
@@ -111,6 +118,22 @@ public class ShareApiController {
     @RequirePermission(PermissionConstants.SHARE_READ)
     public Result<Map<String, Object>> doc(@PathVariable Long id) {
         return Result.ok(shareApiService.doc(id));
+    }
+
+    /** 下载 Word 接口文档，文末嵌入返回 JSON 示例。 */
+    @GetMapping("/apis/{id}/doc/word")
+    @RequirePermission(PermissionConstants.SHARE_READ)
+    @AuditLog(action = "SHARE_API_DOC_WORD", targetType = "SHARE_API", recordArgs = false)
+    public ResponseEntity<byte[]> word(@PathVariable Long id) {
+        ShareApiWordService.WordFile file = shareApiWordService.export(id);
+        ContentDisposition disposition = ContentDisposition.attachment()
+                .filename(file.filename(), StandardCharsets.UTF_8)
+                .build();
+        return ResponseEntity.ok()
+                .header(HttpHeaders.CONTENT_DISPOSITION, disposition.toString())
+                .contentType(MediaType.parseMediaType(
+                        "application/vnd.openxmlformats-officedocument.wordprocessingml.document"))
+                .body(file.bytes());
     }
 
     /** 调用统计：调用量 / 成功率 / 平均耗时 / P95（按 apiId、时间范围聚合）。 */

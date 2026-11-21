@@ -30,6 +30,7 @@
             <el-button :icon="Back" @click="$router.back()">返回</el-button>
             <el-button type="primary" :disabled="!canApply" @click="openApply">申请共享</el-button>
             <el-button v-if="canManage" plain @click="$router.push('/catalog-manage')">编目维护</el-button>
+            <el-button v-if="canManage" type="success" plain @click="openMaterialize">物化</el-button>
           </div>
         </div>
 
@@ -154,6 +155,14 @@
         <el-button type="primary" :loading="applying" @click="submitApply">提交申请</el-button>
       </template>
     </el-dialog>
+
+    <MaterializeDialog
+      v-model="materializeVisible"
+      :catalog-id="id"
+      :resource-name="nameOf"
+      :default-table="pick(detail, ['tableName'], '')"
+      @done="onMaterialized"
+    />
   </div>
 </template>
 
@@ -165,6 +174,7 @@ import { ElMessage } from 'element-plus'
 import request from '@/api/request'
 import { useAuthStore } from '@/store/auth'
 import { fmtDateTime, listOf, pick, tagType } from '@/api/helpers'
+import MaterializeDialog from './MaterializeDialog.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -177,6 +187,7 @@ const items = ref([])
 const versions = ref([])
 const tab = ref('items')
 const applyVisible = ref(false)
+const materializeVisible = ref(false)
 const applying = ref(false)
 const applyFormRef = ref()
 const previewColumns = ref([])
@@ -314,6 +325,15 @@ async function loadPreview() {
     previewColumns.value = []
     previewRows.value = []
   }
+}
+
+function openMaterialize() {
+  materializeVisible.value = true
+}
+
+function onMaterialized() {
+  loadDetail()
+  loadPreview()
 }
 
 function openApply() {

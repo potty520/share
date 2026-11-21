@@ -35,6 +35,9 @@ export const useAuthStore = defineStore('auth', {
       localStorage.setItem('share_token', this.token)
       localStorage.setItem('share_user', JSON.stringify(this.user))
       localStorage.setItem('share_perms', JSON.stringify(this.permissions))
+      if (data.refreshToken) {
+        localStorage.setItem('share_refresh', data.refreshToken)
+      }
     },
     async fetchProfile() {
       const res = await request.get('/auth/v1/profile')
@@ -47,8 +50,9 @@ export const useAuthStore = defineStore('auth', {
       return res.data
     },
     async logout() {
+      const refreshToken = localStorage.getItem('share_refresh')
       try {
-        await request.post('/auth/v1/logout')
+        await request.post('/auth/v1/logout', { refreshToken }, { skipAuthRefresh: true })
       } catch (e) {
         // 忽略退出失败
       }
@@ -57,6 +61,7 @@ export const useAuthStore = defineStore('auth', {
       this.permissions = []
       this.menus = []
       localStorage.removeItem('share_token')
+      localStorage.removeItem('share_refresh')
       localStorage.removeItem('share_user')
       localStorage.removeItem('share_perms')
       localStorage.removeItem('share_menus')

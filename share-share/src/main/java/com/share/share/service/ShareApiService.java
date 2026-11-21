@@ -51,6 +51,7 @@ public class ShareApiService {
     private final ShareApiVersionRepository versionRepository;
     private final ShareCredentialRepository credentialRepository;
     private final DataQueryService dataQueryService;
+    private final InternalApiProxyService internalApiProxyService;
     private final ShareCallStatService callStatService;
     private final CrossDomainQueryService crossDomainQueryService;
 
@@ -106,6 +107,9 @@ public class ShareApiService {
         data.put("routeConfigObject", parseJson(api.getRouteConfig()));
         data.put("apiDocUrl", "/api/share/v1/apis/" + id + "/doc");
         data.put("openUrl", "/api/open/v1/" + api.getApiCode());
+        data.put("accessMode", api.getAccessMode() == null ? ShareConstants.ACCESS_TABLE : api.getAccessMode());
+        data.put("upstreamHeaderConfigured",
+                api.getUpstreamHeaders() != null && !api.getUpstreamHeaders().isBlank());
         data.put("versionCount", versionRepository.findByApiIdAndDeletedFalseOrderByVersionNoDesc(id).size());
         return data;
     }
@@ -179,11 +183,15 @@ public class ShareApiService {
     @Transactional
     public Map<String, Object> online(Long id) {
         ShareApi api = findOrThrow(id);
-        if (api.getSourceTable() == null || api.getSourceTable().isBlank()) {
-            throw new BizException(ErrorCode.CONFLICT, "请先配置挂接数据表再上线");
-        }
-        if (ShareUtils.split(api.getReturnFields()).isEmpty()) {
-            throw new BizException(ErrorCode.CONFLICT, "请先配置返回字段再上线");
+        if (ShareConstants.ACCESS_PROXY.equalsIgnoreCase(api.getAccessMode())) {
+            internalApiProxyService.validateTarget(api.getUpstreamUrl());
+        } else {
+            if (api.getSourceTable() == null || api.getSourceTable().isBlank()) {
+                throw new BizException(ErrorCode.CONFLICT, "请先配置挂接数据表再上线");
+            }
+            if (ShareUtils.split(api.getReturnFields()).isEmpty()) {
+                throw new BizException(ErrorCode.CONFLICT, "请先配置返回字段再上线");
+            }
         }
         if (ShareConstants.API_ONLINE.equals(api.getStatus())) {
             // 重复上线幂等：只刷新路由配置
@@ -375,6 +383,9 @@ public class ShareApiService {
         Map<String, Object> params = req == null ? Map.of() : req.safeParams();
         long start = System.currentTimeMillis();
         try {
+            if (ShareConstants.ACCESS_PROXY.equalsIgnoreCase(api.getAccessMode())) {
+                return testProxy(api, params, start);
+            }
             DataQueryService.QueryResult result = dataQueryService.query(api, params, pageNum, pageSize, true);
             callStatService.record(api, null, ShareConstants.CHANNEL_DEBUG, result.costMs(),
                     ShareConstants.STAT_SUCCESS, result.rows().size(), "127.0.0.1", null);
@@ -527,6 +538,7 @@ public class ShareApiService {
         api.setSourceTable(ShareUtils.truncate(trimToNull(req.sourceTable()), 128));
         api.setHttpMethod(req.httpMethod() == null || req.httpMethod().isBlank()
                 ? "GET" : ShareUtils.truncate(req.httpMethod().trim().toUpperCase(), 16));
+        applyProxy(api, req);
         api.setParamsJson(trimToNull(req.paramsJson()));
         api.setReturnFields(trimToNull(req.returnFields()));
         api.setMaskFields(trimToNull(req.maskFields()));
@@ -540,6 +552,55 @@ public class ShareApiService {
                     .map(CrossDomainQueryService.CatalogRef::name).orElse(null);
         }
         api.setCatalogName(ShareUtils.truncate(catalogName, 128));
+    }
+
+    private void applyProxy(ShareApi api, ApiSaveRequest req) {
+        String mode = req.accessMode() == null || req.accessMode().isBlank()
+                ? ShareConstants.ACCESS_TABLE : req.accessMode().trim().toUpperCase();
+        if (!ShareConstants.ACCESS_PROXY.equals(mode)) {
+            api.setAccessMode(ShareConstants.ACCESS_TABLE);
+            return;
+        }
+        internalApiProxyService.validateTarget(req.upstreamUrl());
+        api.setAccessMode(ShareConstants.ACCESS_PROXY);
+        api.setUpstreamUrl(req.upstreamUrl().trim());
+        int timeout = req.upstreamTimeoutMs() == null ? 15000 : req.upstreamTimeoutMs();
+        api.setUpstreamTimeoutMs(Math.min(Math.max(timeout, 1000), 60000));
+        if (req.upstreamHeaders() != null && !req.upstreamHeaders().isBlank()) {
+            api.setUpstreamHeaders(internalApiProxyService.sealHeaders(req.upstreamHeaders()));
+        }
+    }
+
+    private Map<String, Object> testProxy(ShareApi api, Map<String, Object> params, long start) {
+        InternalApiProxyService.ProxyCall call = internalApiProxyService.forward(api, params);
+        if (call.status() >= 400) {
+            throw new BizException(ErrorCode.BUSINESS, "内网接口返回 HTTP " + call.status());
+        }
+        callStatService.record(api, null, ShareConstants.CHANNEL_DEBUG, call.costMs(),
+                ShareConstants.STAT_SUCCESS, 1, "127.0.0.1", null);
+        touchCall(api);
+        Map<String, Object> data = new LinkedHashMap<>();
+        data.put("apiId", api.getId());
+        data.put("apiCode", api.getApiCode());
+        data.put("apiName", api.getApiName());
+        data.put("accessMode", ShareConstants.ACCESS_PROXY);
+        data.put("requestParams", params);
+        data.put("upstreamStatus", call.status());
+        data.put("upstream", readUpstream(call.body()));
+        data.put("costMs", call.costMs());
+        data.put("callTime", LocalDateTime.now());
+        return data;
+    }
+
+    private Object readUpstream(String body) {
+        if (body == null || body.isBlank()) {
+            return Map.of();
+        }
+        try {
+            return JsonUtil.mapper().readValue(body, Object.class);
+        } catch (Exception e) {
+            return body.length() > 2000 ? body.substring(0, 2000) : body;
+        }
     }
 
     /** paramsJson → shr_api_param 规范化（先删后插，保证与定义一致）。 */
@@ -591,7 +652,13 @@ public class ShareApiService {
         route.put("name", api.getApiName());
         route.put("uri", "/api/open/v1/" + api.getApiCode());
         route.put("methods", List.of(api.getHttpMethod() == null ? "GET" : api.getHttpMethod()));
-        route.put("upstream", "platform-db://" + (api.getSourceTable() == null ? "" : api.getSourceTable()));
+        if (ShareConstants.ACCESS_PROXY.equalsIgnoreCase(api.getAccessMode())) {
+            route.put("upstream", api.getUpstreamUrl());
+            route.put("accessMode", ShareConstants.ACCESS_PROXY);
+        } else {
+            route.put("upstream", "platform-db://" + (api.getSourceTable() == null ? "" : api.getSourceTable()));
+            route.put("accessMode", ShareConstants.ACCESS_TABLE);
+        }
         route.put("enabled", enabled);
 
         List<Map<String, Object>> plugins = new ArrayList<>();

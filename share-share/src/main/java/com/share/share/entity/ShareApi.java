@@ -1,5 +1,6 @@
 package com.share.share.entity;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.share.common.entity.BaseEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -55,6 +56,23 @@ public class ShareApi extends BaseEntity {
     /** HTTP 方法：GET / POST */
     @Column(name = "http_method", length = 16)
     private String httpMethod = "GET";
+
+    /** 接入方式：TABLE 查挂接表，HTTP_PROXY 代理内网 HTTP 接口 */
+    @Column(name = "access_mode", length = 20)
+    private String accessMode = "TABLE";
+
+    /** 内网接口地址。仅 HTTP_PROXY 使用，调用时由平台转发。 */
+    @Column(name = "upstream_url", length = 500)
+    private String upstreamUrl;
+
+    /** 转发给内网接口的请求头（含对方令牌），AES-GCM 密文，接口不回显。 */
+    @JsonIgnore
+    @Column(name = "upstream_headers", columnDefinition = "TEXT")
+    private String upstreamHeaders;
+
+    /** 访问内网接口的超时时间，毫秒 */
+    @Column(name = "upstream_timeout_ms")
+    private Integer upstreamTimeoutMs = 15000;
 
     /** 参数定义 JSON 数组：[{name,type,required,desc,example,column,op}] */
     @Column(name = "params_json", columnDefinition = "TEXT")

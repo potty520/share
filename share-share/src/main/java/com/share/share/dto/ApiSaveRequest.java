@@ -18,7 +18,11 @@ import jakarta.validation.constraints.NotBlank;
  * @param qpsLimit     单凭据 QPS 限额
  * @param owner        责任人
  * @param deptId       归属部门
- * @param remark       备注
+ * @param remark             备注
+ * @param accessMode         TABLE 或 HTTP_PROXY
+ * @param upstreamUrl        内网接口地址
+ * @param upstreamHeaders    转发给内网接口的请求头 JSON，明文仅用于保存
+ * @param upstreamTimeoutMs  内网调用超时
  */
 public record ApiSaveRequest(
         @NotBlank(message = "apiCode 不能为空") String apiCode,
@@ -35,5 +39,9 @@ public record ApiSaveRequest(
         String owner,
         Long deptId,
         String remark,
-        String status) {
+        String status,
+        String accessMode,
+        String upstreamUrl,
+        String upstreamHeaders,
+        Integer upstreamTimeoutMs) {
 }

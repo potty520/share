@@ -37,6 +37,13 @@ const router = createRouter({
   routes
 })
 
+router.onError((error, to) => {
+  const message = String(error?.message || '')
+  if (/dynamically imported module|Importing a module script failed|Failed to fetch/i.test(message) && to?.fullPath) {
+    window.location.assign(to.fullPath)
+  }
+})
+
 router.beforeEach((to, from, next) => {
   const token = localStorage.getItem('share_token')
   document.title = (to.meta.title ? to.meta.title + ' · ' : '') + '共享交换系统'

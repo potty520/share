@@ -24,6 +24,10 @@ public final class ShareConstants {
     public static final String API_ONLINE = "ONLINE";
     public static final String API_OFFLINE = "OFFLINE";
 
+    /** 接入方式：查平台库表，或把其他系统的内网 HTTP 接口代理成外网接口。 */
+    public static final String ACCESS_TABLE = "TABLE";
+    public static final String ACCESS_PROXY = "HTTP_PROXY";
+
     // ===== 凭据状态 =====
     public static final String CRED_ACTIVE = "ACTIVE";
     public static final String CRED_REVOKED = "REVOKED";

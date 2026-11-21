@@ -39,8 +39,14 @@
       <el-table-column label="绑定目录" min-width="160" show-overflow-tooltip>
         <template #default="{ row }">{{ pick(row, ['catalogName', 'resourceName'], '-') }}</template>
       </el-table-column>
-      <el-table-column label="挂接表" min-width="140" show-overflow-tooltip>
-        <template #default="{ row }">{{ pick(row, ['sourceTable'], '-') }}</template>
+      <el-table-column label="接入" min-width="180" show-overflow-tooltip>
+        <template #default="{ row }">
+          <template v-if="isProxy(row)">
+            <el-tag size="small" type="warning">内网代理</el-tag>
+            <div class="muted">{{ pick(row, ['upstreamUrl'], '-') }}</div>
+          </template>
+          <template v-else>{{ pick(row, ['sourceTable'], '-') }}</template>
+        </template>
       </el-table-column>
       <el-table-column label="调用路径" min-width="190" show-overflow-tooltip>
         <template #default="{ row }">
@@ -96,6 +102,34 @@
           <el-col :span="12">
             <el-form-item label="服务编码" prop="apiCode">
               <el-input v-model="form.apiCode" placeholder="如：enterprise-info" maxlength="60" />
+            </el-form-item>
+          </el-col>
+          <el-col :span="12">
+            <el-form-item label="接入方式">
+              <el-select v-model="form.accessMode" style="width: 100%">
+                <el-option label="数据表查询" value="TABLE" />
+                <el-option label="内网接口代理" value="HTTP_PROXY" />
+              </el-select>
+            </el-form-item>
+          </el-col>
+          <el-col v-if="form.accessMode === 'HTTP_PROXY'" :span="24">
+            <el-form-item label="内网地址">
+              <el-input v-model="form.upstreamUrl" placeholder="http://10.0.0.8:8080/api/enterprise" />
+            </el-form-item>
+          </el-col>
+          <el-col v-if="form.accessMode === 'HTTP_PROXY'" :span="12">
+            <el-form-item label="超时(毫秒)">
+              <el-input-number v-model="form.upstreamTimeoutMs" :min="1000" :max="60000" :step="1000" style="width: 100%" />
+            </el-form-item>
+          </el-col>
+          <el-col v-if="form.accessMode === 'HTTP_PROXY'" :span="24">
+            <el-form-item label="上游请求头">
+              <el-input
+                v-model="form.upstreamHeaders"
+                type="textarea"
+                :rows="3"
+                placeholder='对方系统发给本平台的令牌，例如 {"Authorization":"Bearer 内网令牌"}'
+              />
             </el-form-item>
           </el-col>
           <el-col :span="12">
@@ -306,6 +340,10 @@ function emptyForm() {
     catalogName: '',
     sourceTable: '',
     httpMethod: 'GET',
+    accessMode: 'TABLE',
+    upstreamUrl: '',
+    upstreamHeaders: '',
+    upstreamTimeoutMs: 15000,
     qpsLimit: 100,
     returnFields: '',
     maskFields: '',
@@ -314,6 +352,10 @@ function emptyForm() {
     remark: '',
     params: [{ paramName: '', paramDesc: '', paramType: 'STRING', required: false, exampleValue: '' }]
   }
+}
+
+function isProxy(row) {
+  return String(row?.accessMode || '').toUpperCase() === 'HTTP_PROXY'
 }
 
 function nameOf(row) {
@@ -395,6 +437,10 @@ async function save() {
   } catch (e) {
     return
   }
+  if (form.accessMode === 'HTTP_PROXY' && !String(form.upstreamUrl || '').trim()) {
+    ElMessage.warning('请填写内网接口地址')
+    return
+  }
   saving.value = true
   try {
     const payload = {
@@ -404,6 +450,10 @@ async function save() {
       catalogName: form.catalogName,
       sourceTable: form.sourceTable,
       httpMethod: form.httpMethod,
+      accessMode: form.accessMode,
+      upstreamUrl: form.upstreamUrl,
+      upstreamHeaders: form.upstreamHeaders,
+      upstreamTimeoutMs: form.upstreamTimeoutMs,
       paramsJson: JSON.stringify(paramPayload()),
       returnFields: form.returnFields,
       maskFields: form.maskFields,

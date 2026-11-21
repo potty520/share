@@ -13,7 +13,7 @@
         text-color="#c5cde0"
         active-text-color="#ffffff"
       >
-        <el-menu-item v-for="item in menus" :key="item.path" :index="item.path">
+        <el-menu-item v-for="item in menus" :key="item.path" :index="'/' + item.path">
           <el-icon><component :is="item.meta.icon || 'Menu'" /></el-icon>
           <span>{{ item.meta.title }}</span>
         </el-menu-item>
@@ -81,24 +81,34 @@ const roleNames = {
 }
 const roleName = computed(() => roleNames[auth.roleCode] || '用户')
 
+/** 旧菜单路径到当前页面路由的对照，避免历史会话把共享服务、消息中心滤掉。 */
+const MENU_ALIAS = {
+  share: 'share-api',
+  notify: 'message'
+}
+
 const menus = computed(() => {
   const layout = router.getRoutes().find((r) => r.path === '/')
   const children = (layout?.children || []).filter((r) => !r.meta?.hidden)
-  // 后端 profile 返回菜单时优先按菜单路径过滤（兼容后端权限编码与前端不一致的情况）
   const remote = auth.menus || []
   if (remote.length) {
     const paths = new Set()
+    const addPath = (raw) => {
+      const path = String(raw || '').replace(/^\//, '').split('?')[0]
+      if (!path) return
+      paths.add(path)
+      if (MENU_ALIAS[path]) paths.add(MENU_ALIAS[path])
+    }
     const walk = (list) => {
       list.forEach((m) => {
         if (!m) return
-        const raw = String(m.path || m.url || m.route || '')
-        if (raw) paths.add(raw.replace(/^\//, '').split('?')[0])
+        addPath(m.path || m.url || m.route || '')
         const sub = m.children || m.childList || []
         if (Array.isArray(sub) && sub.length) walk(sub)
       })
     }
     walk(remote)
-    const matched = children.filter((r) => paths.has(r.path) || paths.has('/' + r.path))
+    const matched = children.filter((r) => paths.has(r.path))
     if (matched.length) return matched
   }
   return children.filter((r) => auth.hasPerm(r.meta?.perm))
@@ -133,7 +143,14 @@ function onCommand(cmd) {
   }
 }
 
-onMounted(() => {
+onMounted(async () => {
+  if (auth.token) {
+    try {
+      await auth.fetchProfile()
+    } catch (e) {
+      // 刷新失败时沿用本地已保存的菜单
+    }
+  }
   loadUnread()
 })
 </script>

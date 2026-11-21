@@ -6,8 +6,10 @@ import com.share.catalog.dto.CatalogQuery;
 import com.share.catalog.dto.CatalogStatsVO;
 import com.share.catalog.dto.CatalogVO;
 import com.share.catalog.dto.CatalogVersionVO;
+import com.share.catalog.dto.MaterializeRequest;
 import com.share.catalog.dto.PreviewVO;
 import com.share.catalog.service.CatalogService;
+import com.share.catalog.service.MaterializeService;
 import com.share.catalog.service.PreviewService;
 import com.share.common.api.Result;
 import com.share.common.audit.AuditLog;
@@ -28,6 +30,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
+import java.util.Map;
 
 /**
  * 数据目录接口（FR-03）。
@@ -39,6 +42,7 @@ import java.util.List;
 public class CatalogController {
 
     private final CatalogService catalogService;
+    private final MaterializeService materializeService;
 
     /** 目录检索（默认只查已发布；all=true 查全部状态）。 */
     @GetMapping("/resources")
@@ -109,6 +113,14 @@ public class CatalogController {
     @RequirePermission(PermissionConstants.CATALOG_READ)
     public Result<List<CatalogVersionVO>> versions(@PathVariable Long id) {
         return Result.ok(catalogService.versions(id));
+    }
+
+    /** 物化：按数据项在目标库建物理表，并回写挂接。 */
+    @PostMapping("/resources/{id}/materialize")
+    @RequirePermission(PermissionConstants.CATALOG_WRITE)
+    @AuditLog(action = "CATALOG_MATERIALIZE", targetType = "CATALOG")
+    public Result<Map<String, Object>> materialize(@PathVariable Long id, @RequestBody MaterializeRequest request) {
+        return Result.ok(materializeService.materialize(id, request));
     }
 
     /** 样例数据预览（挂接库表前 N 行；敏感字段脱敏）。 */

@@ -29,8 +29,11 @@
 
         <el-descriptions :column="3" border size="small">
           <el-descriptions-item label="服务编码">{{ code }}</el-descriptions-item>
+          <el-descriptions-item label="接入方式">{{ isProxy ? '内网接口代理' : '数据表查询' }}</el-descriptions-item>
           <el-descriptions-item label="绑定目录">{{ pick(detail, ['catalogName', 'resourceName'], '-') }}</el-descriptions-item>
-          <el-descriptions-item label="挂接数据表">{{ pick(detail, ['sourceTable', 'tableName'], '-') }}</el-descriptions-item>
+          <el-descriptions-item v-if="isProxy" label="内网地址" :span="2">{{ pick(detail, ['upstreamUrl'], '-') }}</el-descriptions-item>
+          <el-descriptions-item v-if="isProxy" label="上游请求头">{{ detail.upstreamHeaderConfigured ? '已配置' : '未配置' }}</el-descriptions-item>
+          <el-descriptions-item v-else label="挂接数据表">{{ pick(detail, ['sourceTable', 'tableName'], '-') }}</el-descriptions-item>
           <el-descriptions-item label="凭据数量">{{ pick(detail, ['credentialCount'], 0) }}</el-descriptions-item>
           <el-descriptions-item label="QPS 限额">{{ pick(detail, ['qpsLimit'], '-') }}</el-descriptions-item>
           <el-descriptions-item label="上线时间">{{ fmtDateTime(pick(detail, ['onlineTime', 'updateTime'])) }}</el-descriptions-item>
@@ -101,10 +104,83 @@
 
           <el-tab-pane label="接口文档" name="doc">
             <div class="flex-between mb-12">
-              <span class="muted">根据服务定义自动生成的 OpenAPI 文档片段</span>
-              <el-button size="small" :icon="Refresh" :loading="docLoading" @click="loadDoc">重新生成</el-button>
+              <span class="muted">下载 Word 接口文档，文末嵌入该服务的返回 JSON 示例</span>
+              <div class="toolbar">
+                <el-button type="primary" size="small" :icon="Download" :loading="wordLoading" @click="downloadWord">下载 Word 文档</el-button>
+                <el-button size="small" :icon="Refresh" :loading="docLoading" @click="loadDoc">刷新说明</el-button>
+              </div>
             </div>
-            <pre v-if="docText" class="code-block">{{ docText }}</pre>
+            <template v-if="docModel">
+              <el-descriptions :column="2" border size="small">
+                <el-descriptions-item label="服务名称">{{ docModel.title }}</el-descriptions-item>
+                <el-descriptions-item label="文档版本">{{ docModel.version }}</el-descriptions-item>
+                <el-descriptions-item label="请求方式">{{ docModel.method }}</el-descriptions-item>
+                <el-descriptions-item label="QPS 限额">{{ docModel.qps ?? '-' }}</el-descriptions-item>
+                <el-descriptions-item label="调用地址" :span="2">
+                  <span style="font-family: Consolas, monospace">{{ docModel.path }}</span>
+                </el-descriptions-item>
+                <el-descriptions-item label="说明" :span="2">{{ docModel.description || '暂无说明' }}</el-descriptions-item>
+              </el-descriptions>
+
+              <div class="mt-12">
+                <h4 class="section-title">请求头</h4>
+                <el-table :data="docHeaders" size="small" border stripe>
+                  <el-table-column prop="name" label="名称" min-width="150" />
+                  <el-table-column label="必填" width="80" align="center">
+                    <template #default="{ row }">
+                      <el-tag v-if="row.required" size="small" type="warning">必填</el-tag>
+                      <span v-else class="muted">可选</span>
+                    </template>
+                  </el-table-column>
+                  <el-table-column prop="description" label="说明" min-width="280" />
+                </el-table>
+              </div>
+
+              <div class="mt-12">
+                <h4 class="section-title">请求参数</h4>
+                <el-table :data="docModel.parameters" size="small" border stripe empty-text="该服务无查询参数">
+                  <el-table-column prop="name" label="参数名" min-width="140" />
+                  <el-table-column prop="description" label="说明" min-width="180" show-overflow-tooltip />
+                  <el-table-column prop="type" label="类型" width="100" />
+                  <el-table-column label="必填" width="80" align="center">
+                    <template #default="{ row }">
+                      <el-tag v-if="row.required" size="small" type="warning">必填</el-tag>
+                      <span v-else class="muted">可选</span>
+                    </template>
+                  </el-table-column>
+                  <el-table-column prop="example" label="示例" min-width="140" show-overflow-tooltip />
+                </el-table>
+              </div>
+
+              <div class="mt-12">
+                <h4 class="section-title">返回字段</h4>
+                <el-table :data="docModel.fields" size="small" border stripe empty-text="未声明返回字段">
+                  <el-table-column prop="name" label="字段" min-width="160" />
+                  <el-table-column prop="type" label="类型" width="100" />
+                  <el-table-column label="脱敏" width="90" align="center">
+                    <template #default="{ row }">
+                      <el-tag v-if="row.masked" size="small" type="warning">脱敏</el-tag>
+                      <span v-else class="muted">明文</span>
+                    </template>
+                  </el-table-column>
+                  <el-table-column prop="description" label="说明" min-width="220" show-overflow-tooltip />
+                </el-table>
+              </div>
+
+              <div class="mt-12">
+                <h4 class="section-title">响应结构</h4>
+                <el-table :data="responseRows" size="small" border stripe>
+                  <el-table-column prop="name" label="字段" min-width="160" />
+                  <el-table-column prop="type" label="类型" width="110" />
+                  <el-table-column prop="description" label="说明" min-width="280" />
+                </el-table>
+              </div>
+
+              <div class="mt-12">
+                <h4 class="section-title">调用示例</h4>
+                <pre class="code-block">{{ docModel.curl }}</pre>
+              </div>
+            </template>
             <el-empty v-else description="文档暂不可用（接口未就绪或服务未配置）" :image-size="90" />
           </el-tab-pane>
 
@@ -150,10 +226,10 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import { Back, CopyDocument, VideoPlay, Refresh } from '@element-plus/icons-vue'
+import { Back, CopyDocument, Download, VideoPlay, Refresh } from '@element-plus/icons-vue'
 import * as echarts from 'echarts'
 import request from '@/api/request'
-import { autoResize, fmtDateTime, fmtNumber, listOf, numOf, pick, tagType, toSeries } from '@/api/helpers'
+import { autoResize, fmtDateTime, fmtNumber, listOf, numOf, pick, saveBlob, tagType, toSeries } from '@/api/helpers'
 
 const route = useRoute()
 const id = route.params.id
@@ -165,8 +241,25 @@ const debugParams = reactive({})
 const debugRaw = ref('{"pageNum":1,"pageSize":10}')
 const debugResult = ref('')
 const testing = ref(false)
-const docText = ref('')
+const docModel = ref(null)
 const docLoading = ref(false)
+const wordLoading = ref(false)
+const docHeaders = [
+  { name: 'X-App-Key', required: true, description: '调用凭据的 AppKey，在凭据管理中获取' },
+  { name: 'X-App-Secret', required: true, description: '调用凭据的密钥，与 AppKey 成对使用' },
+  { name: 'X-Api-Version', required: false, description: '指定服务版本；不传则使用当前已发布版本' }
+]
+const responseRows = [
+  { name: 'code', type: 'integer', description: '业务码，0 表示调用成功' },
+  { name: 'message', type: 'string', description: '结果说明' },
+  { name: 'traceId', type: 'string', description: '本次调用的链路编号' },
+  { name: 'data.list', type: 'array', description: '当前页记录，元素字段见「返回字段」' },
+  { name: 'data.total', type: 'integer', description: '符合条件的总条数' },
+  { name: 'data.pageNum', type: 'integer', description: '页码，从 1 开始' },
+  { name: 'data.pageSize', type: 'integer', description: '每页条数' },
+  { name: 'data.masked', type: 'boolean', description: '授权密级不足时为 true，敏感字段返回脱敏值' },
+  { name: 'data.maskedFields', type: 'array', description: '本次实际脱敏的字段名' }
+]
 const stats = reactive({ total: '-', success: '-', failed: '-', avgCost: '-' })
 const trend = reactive({ labels: [], values: [] })
 const rateTrend = reactive({ labels: [], values: [] })
@@ -182,6 +275,7 @@ const nameOf = computed(() => pick(detail.value, ['apiName', 'name'], `服务 #$
 const code = computed(() => pick(detail.value, ['apiCode', 'code'], '-'))
 const method = computed(() => pick(detail.value, ['httpMethod', 'method'], 'GET').toUpperCase())
 const isOnline = computed(() => String(detail.value?.status || '').toUpperCase() === 'ONLINE')
+const isProxy = computed(() => String(detail.value?.accessMode || '').toUpperCase() === 'HTTP_PROXY')
 const returnFields = computed(() => {
   const f = pick(detail.value, ['returnFieldList', 'returnFields', 'fields'], [])
   if (Array.isArray(f)) return f.map((x) => (typeof x === 'string' ? x : pick(x, ['fieldName', 'name'], ''))).filter(Boolean)
@@ -289,14 +383,75 @@ async function doTest() {
   }
 }
 
+function buildDoc(raw) {
+  const paths = raw?.paths && typeof raw.paths === 'object' ? raw.paths : {}
+  const path = Object.keys(paths)[0] || ''
+  const methods = paths[path] && typeof paths[path] === 'object' ? paths[path] : {}
+  const method = Object.keys(methods)[0] || 'get'
+  const op = methods[method] && typeof methods[method] === 'object' ? methods[method] : {}
+  const parameters = (Array.isArray(op.parameters) ? op.parameters : []).map((p) => ({
+    name: p.name || '-',
+    description: p.description || '-',
+    type: p.schema?.type || '-',
+    required: Boolean(p.required),
+    example: p.schema?.example ?? p.schema?.default ?? '-'
+  }))
+  const schemas = raw?.components?.schemas && typeof raw.components.schemas === 'object' ? raw.components.schemas : {}
+  const schema = schemas[Object.keys(schemas)[0]] || {}
+  const itemProps = schema.properties?.data?.properties?.list?.items?.properties || {}
+  const fields = Object.keys(itemProps).map((name) => ({
+    name,
+    type: itemProps[name]?.type || 'string',
+    masked: Boolean(itemProps[name]?.['x-masked']),
+    description: itemProps[name]?.description || (itemProps[name]?.['x-masked'] ? '授权密级不足时返回脱敏值' : '-')
+  }))
+  const meta = raw?.['x-share-api'] || {}
+  const curl = meta.curlSample || `curl -H "X-App-Key: <appKey>" -H "X-App-Secret: <appSecret>" "${path || '/api/open/v1/' + code.value}?pageNum=1&pageSize=10"`
+  return {
+    title: raw?.info?.title || nameOf.value,
+    description: op.description || raw?.info?.description || '',
+    version: raw?.info?.version || '-',
+    method: String(method).toUpperCase(),
+    path: path || `/api/open/v1/${code.value}`,
+    qps: op['x-qps-limit'] ?? meta.qpsLimit,
+    parameters,
+    fields,
+    curl
+  }
+}
+
+async function downloadWord() {
+  wordLoading.value = true
+  try {
+    const blob = await request.get(`/share/v1/apis/${id}/doc/word`, { responseType: 'blob' })
+    if (blob?.type && (blob.type.includes('json') || blob.type.startsWith('text/'))) {
+      const text = await blob.text()
+      let message = 'Word 文档生成失败'
+      try {
+        message = JSON.parse(text).message || message
+      } catch (e) {
+        // 非 JSON 错误体沿用默认提示
+      }
+      ElMessage.error(message)
+      return
+    }
+    saveBlob(blob, `${code.value || 'share-api'}-接口文档.docx`)
+    ElMessage.success('Word 接口文档已下载，文末包含返回 JSON 示例')
+  } catch (e) {
+    // 拦截器已提示
+  } finally {
+    wordLoading.value = false
+  }
+}
+
 async function loadDoc() {
   docLoading.value = true
   try {
     const res = await request.get(`/share/v1/apis/${id}/doc`)
     const d = res.data
-    docText.value = typeof d === 'string' ? d : JSON.stringify(d, null, 2)
+    docModel.value = d && typeof d === 'object' ? buildDoc(d) : null
   } catch (e) {
-    docText.value = ''
+    docModel.value = null
   } finally {
     docLoading.value = false
   }

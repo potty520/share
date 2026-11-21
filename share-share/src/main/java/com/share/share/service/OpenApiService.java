@@ -2,6 +2,7 @@ package com.share.share.service;
 
 import com.share.common.api.ErrorCode;
 import com.share.common.exception.BizException;
+import com.share.common.util.JsonUtil;
 import com.share.share.constant.ShareConstants;
 import com.share.share.entity.ShareApi;
 import com.share.share.entity.ShareCredential;
@@ -33,6 +34,7 @@ public class OpenApiService {
     private final CircuitBreakerService circuitBreakerService;
     private final IpAccessService ipAccessService;
     private final DataQueryService dataQueryService;
+    private final InternalApiProxyService internalApiProxyService;
     private final ShareCallStatService callStatService;
     private final MaskingHelper maskingHelper;
     private final CrossDomainQueryService crossDomainQueryService;
@@ -104,6 +106,9 @@ public class OpenApiService {
         int requiredLevel = crossDomainQueryService.catalogLevel(api.getCatalogId());
         boolean mask = maskingHelper.shouldMask(credential.getGrantLevel(), requiredLevel, false);
         try {
+            if (ShareConstants.ACCESS_PROXY.equalsIgnoreCase(api.getAccessMode())) {
+                return invokeProxy(api, credential, params, pageNum, pageSize, mask, requiredLevel, qps, ip, start);
+            }
             DataQueryService.QueryResult result = dataQueryService.query(api, params, pageNum, pageSize, mask);
             circuitBreakerService.recordSuccess(api.getApiCode());
             callStatService.record(api, credential, ShareConstants.CHANNEL_OPEN, result.costMs(),
@@ -145,6 +150,105 @@ public class OpenApiService {
                     System.currentTimeMillis() - start, ShareConstants.STAT_FAIL, 0, ip, e.getMessage());
             throw new BizException(ErrorCode.BUSINESS, "开放调用失败: " + e.getMessage());
         }
+    }
+
+    private Map<String, Object> invokeProxy(ShareApi api, ShareCredential credential, Map<String, Object> params,
+                                             int pageNum, int pageSize, boolean mask, int requiredLevel,
+                                             Integer qps, String ip, long start) {
+        InternalApiProxyService.ProxyCall call = internalApiProxyService.forward(api, params);
+        if (call.status() >= 400) {
+            throw new BizException(ErrorCode.BUSINESS, "内网接口返回 HTTP " + call.status());
+        }
+        Object upstream = readUpstream(call.body());
+        UpstreamView view = viewOf(upstream);
+        if (mask) {
+            for (Map<String, Object> row : view.rows()) {
+                maskingHelper.maskRow(row, ShareUtils.split(api.getMaskFields()));
+            }
+        }
+        circuitBreakerService.recordSuccess(api.getApiCode());
+        callStatService.record(api, credential, ShareConstants.CHANNEL_OPEN, call.costMs(),
+                ShareConstants.STAT_SUCCESS, Math.max(view.rows().size(), 1), ip, null);
+        credentialService.touchCall(credential);
+        touchApi(api);
+        Map<String, Object> data = new LinkedHashMap<>();
+        data.put("apiId", api.getId());
+        data.put("apiCode", api.getApiCode());
+        data.put("apiName", api.getApiName());
+        data.put("apiVersion", api.getApiVersion());
+        data.put("accessMode", ShareConstants.ACCESS_PROXY);
+        data.put("catalogName", api.getCatalogName());
+        data.put("consumerName", credential.getConsumerName());
+        data.put("appKey", credential.getAppKey());
+        data.put("pageNum", pageNum);
+        data.put("pageSize", pageSize);
+        data.put("total", view.total());
+        data.put("list", view.rows());
+        data.put("upstreamStatus", call.status());
+        data.put("upstream", upstream);
+        data.put("masked", mask);
+        data.put("maskedFields", mask ? ShareUtils.split(api.getMaskFields()) : java.util.List.of());
+        data.put("grantLevel", credential.getGrantLevel());
+        data.put("requiredLevel", requiredLevel);
+        data.put("costMs", System.currentTimeMillis() - start);
+        data.put("callTime", LocalDateTime.now());
+        data.put("qpsLimit", qps);
+        data.put("requestParams", params);
+        return data;
+    }
+
+    private Object readUpstream(String body) {
+        if (body == null || body.isBlank()) {
+            return Map.of();
+        }
+        try {
+            return JsonUtil.mapper().readValue(body, Object.class);
+        } catch (Exception e) {
+            return body.length() > 2000 ? body.substring(0, 2000) : body;
+        }
+    }
+
+    private UpstreamView viewOf(Object upstream) {
+        java.util.List<Map<String, Object>> rows = new java.util.ArrayList<>();
+        long total = 0;
+        Object listNode = null;
+        Object totalNode = null;
+        if (upstream instanceof java.util.List<?> list) {
+            listNode = list;
+            total = list.size();
+        } else if (upstream instanceof Map<?, ?> map) {
+            listNode = map.get("list");
+            totalNode = map.get("total");
+            Object data = map.get("data");
+            if (listNode == null && data instanceof Map<?, ?> nested) {
+                listNode = nested.get("list");
+                if (totalNode == null) {
+                    totalNode = nested.get("total");
+                }
+            }
+            if (listNode == null && data instanceof java.util.List<?> dataList) {
+                listNode = dataList;
+            }
+        }
+        if (listNode instanceof java.util.List<?> list) {
+            for (Object item : list) {
+                if (item instanceof Map<?, ?> row) {
+                    Map<String, Object> copy = new LinkedHashMap<>();
+                    row.forEach((k, v) -> copy.put(String.valueOf(k), v));
+                    rows.add(copy);
+                }
+            }
+            if (total == 0) {
+                total = rows.size();
+            }
+        }
+        if (totalNode instanceof Number number) {
+            total = number.longValue();
+        }
+        return new UpstreamView(rows, total);
+    }
+
+    private record UpstreamView(java.util.List<Map<String, Object>> rows, long total) {
     }
 
     private void touchApi(ShareApi api) {

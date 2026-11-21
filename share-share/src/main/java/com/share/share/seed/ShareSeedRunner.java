@@ -243,7 +243,7 @@ public class ShareSeedRunner implements CommandLineRunner {
                            String owner, Long deptId) {
         ApiSaveRequest req = new ApiSaveRequest(apiCode, apiName, catalog.id(), catalog.name(),
                 null, table, "GET", paramsJson, returnFields, maskFields, qps, owner, deptId,
-                "演示共享服务（种子数据）", null);
+                "演示共享服务（种子数据）", null, null, null, null, null);
         Map<String, Object> created = shareApiService.create(req);
         Long apiId = ((Number) created.get("id")).longValue();
         // 上线：生成网关路由配置并持久化

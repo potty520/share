@@ -76,6 +76,7 @@
         <el-table-column label="操作" width="260" fixed="right">
           <template #default="{ row }">
             <el-button link type="primary" @click="openEdit(row)">编辑</el-button>
+            <el-button link type="success" @click="openMaterialize(row)">物化</el-button>
             <el-button v-if="isDraft(row)" link type="warning" @click="submitAudit(row)">提交审核</el-button>
             <el-button v-if="isPending(row)" link type="success" @click="openAudit(row)">审核</el-button>
             <el-button v-if="isPublished(row)" link type="danger" @click="offline(row)">下架</el-button>
@@ -286,6 +287,14 @@
         <el-button type="primary" :loading="auditing" @click="submitAuditResult">提交审核</el-button>
       </template>
     </el-dialog>
+
+    <MaterializeDialog
+      v-model="materializeVisible"
+      :catalog-id="materializeRow?.id"
+      :resource-name="materializeRow ? nameOf(materializeRow) : ''"
+      :default-table="materializeRow ? pick(materializeRow, ['tableName'], '') : ''"
+      @done="load"
+    />
   </div>
 </template>
 
@@ -294,6 +303,7 @@ import { onMounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { Plus, Delete, Search, Refresh, RefreshLeft } from '@element-plus/icons-vue'
 import request from '@/api/request'
+import MaterializeDialog from './MaterializeDialog.vue'
 import {
   clean,
   confirmBox,
@@ -325,6 +335,8 @@ const formRules = {
 }
 
 const auditVisible = ref(false)
+const materializeVisible = ref(false)
+const materializeRow = ref(null)
 const auditing = ref(false)
 const auditRow = ref(null)
 const auditForm = reactive({ approved: true, comment: '' })
@@ -445,6 +457,11 @@ function openCreate() {
   form.items = []
   addItem()
   dialogVisible.value = true
+}
+
+function openMaterialize(row) {
+  materializeRow.value = row
+  materializeVisible.value = true
 }
 
 function openEdit(row) {
