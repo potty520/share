@@ -5,7 +5,6 @@
         <h3 class="page-title">新建交换任务</h3>
         <div class="page-subtitle">按向导配置数据源、字段映射与算子、目标端与调度策略</div>
       </div>
-      <el-button :icon="Back" @click="$router.push('/task')">返回任务列表</el-button>
     </div>
 
     <el-steps :active="step" align-center finish-status="success" style="margin-bottom: 22px">
@@ -243,7 +242,7 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import { Back, Plus, Delete, MagicStick, VideoPlay } from '@element-plus/icons-vue'
+import { Plus, Delete, MagicStick, VideoPlay } from '@element-plus/icons-vue'
 import request from '@/api/request'
 import { listOf, pick } from '@/api/helpers'
 

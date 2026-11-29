@@ -17,11 +17,6 @@
 
       <div class="stat-grid">
         <div class="stat-card">
-          <div class="stat-label">在线节点</div>
-          <div class="stat-value">{{ fmtNumber(pick(overview, ['nodeOnline'], '-')) }}</div>
-          <div class="muted">共 {{ fmtNumber(pick(overview, ['nodeTotal'], '-')) }} 个前置节点</div>
-        </div>
-        <div class="stat-card">
           <div class="stat-label">任务成功率</div>
           <div class="stat-value">{{ rateText(pick(overview, ['taskSuccessRate'], '-')) }}</div>
           <div class="muted">成功 {{ fmtNumber(pick(overview, ['taskSuccess'], 0)) }} / 失败 {{ fmtNumber(pick(overview, ['taskFail'], 0)) }}</div>
@@ -54,12 +49,7 @@
           <div v-if="successTrend.labels.length" ref="successChartRef" class="chart-box" />
           <el-empty v-else description="暂无成功率指标" :image-size="70" />
         </div>
-        <div>
-          <h4 class="screen-title">节点资源负载（CPU %）</h4>
-          <div v-if="nodes.length" ref="nodeChartRef" class="chart-box" />
-          <el-empty v-else description="暂无节点数据" :image-size="70" />
-        </div>
-        <div>
+        <div class="screen-dept-chart">
           <h4 class="screen-title">部门共享排行（行数）</h4>
           <div v-if="deptRank.length" ref="deptChartRef" class="chart-box" />
           <el-empty v-else description="暂无部门排行数据" :image-size="70" />
@@ -175,7 +165,6 @@
             <el-descriptions-item label="交换批次数">{{ fmtNumber(exchangeBatches) }}</el-descriptions-item>
             <el-descriptions-item label="交换成功率">{{ rateText(exchangeRate) }}</el-descriptions-item>
             <el-descriptions-item label="平均耗时">{{ pick(reportExchange, ['avgCostMs'], '-') }} ms</el-descriptions-item>
-            <el-descriptions-item label="在线节点">{{ pick(reportNode, ['online'], '-') }} / {{ pick(reportNode, ['total'], '-') }}</el-descriptions-item>
           </el-descriptions>
           <div class="chart-grid">
             <div>
@@ -289,7 +278,6 @@ import { autoResize, confirmBox, fmtDateTime, fmtNumber, listOf, numOf, pick, ta
 
 const loading = ref(false)
 const overview = ref({})
-const nodes = ref([])
 const exchangeTrend = reactive({ labels: [], values: [] })
 const successTrend = reactive({ labels: [], values: [] })
 const deptRank = ref([])
@@ -311,17 +299,14 @@ const ruleRules = { ruleName: [{ required: true, message: '请输入规则名称
 
 const exchangeChartRef = ref()
 const successChartRef = ref()
-const nodeChartRef = ref()
 const deptChartRef = ref()
 let exchangeChart = null
 let successChart = null
-let nodeChart = null
 let deptChart = null
 let disposeResize = () => {}
 let timer = null
 
 const reportExchange = ref({})
-const reportNode = ref({})
 const exchangeRows = computed(() => pick(reportExchange.value, ['rows'], '-'))
 const exchangeBatches = computed(() => pick(reportExchange.value, ['batchCount'], '-'))
 const exchangeRate = computed(() => pick(reportExchange.value, ['successRate'], '-'))
@@ -419,15 +404,6 @@ async function loadOverview() {
   }
 }
 
-async function loadNodes() {
-  try {
-    const res = await request.get('/monitor/v1/nodes')
-    nodes.value = listOf(res.data)
-  } catch (e) {
-    nodes.value = []
-  }
-}
-
 async function loadMetrics() {
   try {
     const res = await request.get('/monitor/v1/metrics', { params: { type: 'EXCHANGE' } })
@@ -455,12 +431,10 @@ async function loadReports() {
     const res = await request.get('/monitor/v1/reports', { params: { period: period.value } })
     const d = res.data || {}
     reportExchange.value = d.exchange || {}
-    reportNode.value = d.node || {}
     deptRank.value = listOf(d.deptRanking || [])
     taskHealth.value = listOf(d.taskHealth || [])
   } catch (e) {
     reportExchange.value = {}
-    reportNode.value = {}
     deptRank.value = []
     taskHealth.value = []
   }
@@ -512,20 +486,6 @@ function renderCharts() {
       series: [{ name: '成功率', type: 'line', smooth: true, showSymbol: false, areaStyle: { opacity: 0.2 }, data: successTrend.values }]
     })
   }
-  if (nodes.value.length && nodeChartRef.value) {
-    if (!nodeChart) nodeChart = echarts.init(nodeChartRef.value)
-    const names = nodes.value.map((n) => pick(n, ['nodeName', 'name'], `节点 #${n.id}`))
-    const cpus = nodes.value.map((n) => numOf(pick(n, ['cpuUsage', 'cpu'], 0)))
-    nodeChart.setOption({
-      color: ['#f0b23e'],
-      backgroundColor: 'transparent',
-      tooltip: { trigger: 'axis' },
-      grid: { left: 100, right: 24, top: 16, bottom: 24 },
-      xAxis: { type: 'value', max: 100, axisLabel: { color: '#93a4d8' }, splitLine: { lineStyle: { color: '#1c2740' } } },
-      yAxis: { type: 'category', data: names, axisLabel: { color: '#93a4d8', fontSize: 11 } },
-      series: [{ name: 'CPU 使用率', type: 'bar', barMaxWidth: 16, data: cpus }]
-    })
-  }
   if (deptRank.value.length && deptChartRef.value) {
     if (!deptChart) deptChart = echarts.init(deptChartRef.value)
     const sorted = [...deptRank.value].sort((a, b) => numOf(a.rowCount) - numOf(b.rowCount)).slice(-8)
@@ -543,7 +503,7 @@ function renderCharts() {
 
 async function loadAll() {
   loading.value = true
-  await Promise.allSettled([loadOverview(), loadNodes(), loadMetrics(), loadReports(), loadAlarms(), loadRules()])
+  await Promise.allSettled([loadOverview(), loadMetrics(), loadReports(), loadAlarms(), loadRules()])
   loading.value = false
   refreshTime.value = fmtDateTime(new Date())
   await nextTick()
@@ -553,7 +513,7 @@ async function loadAll() {
 
 function bindResize() {
   disposeResize()
-  const cleanups = [exchangeChart, successChart, nodeChart, deptChart].filter(Boolean).map((c) => autoResize(c))
+  const cleanups = [exchangeChart, successChart, deptChart].filter(Boolean).map((c) => autoResize(c))
   disposeResize = () => cleanups.forEach((fn) => fn())
 }
 
@@ -670,11 +630,14 @@ onMounted(() => {
 onBeforeUnmount(() => {
   if (timer) clearInterval(timer)
   disposeResize()
-  ;[exchangeChart, successChart, nodeChart, deptChart].forEach((c) => c && c.dispose())
+  ;[exchangeChart, successChart, deptChart].forEach((c) => c && c.dispose())
 })
 </script>
 
 <style scoped>
+.screen-dept-chart {
+  grid-column: 1 / -1;
+}
 :deep(.el-tabs__item) {
   font-size: 13px;
 }

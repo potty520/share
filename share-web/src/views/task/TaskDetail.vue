@@ -1,9 +1,7 @@
 <template>
   <div v-loading="loading">
     <div v-if="!detail && !loading">
-      <el-result icon="warning" title="任务不存在或无权访问">
-        <template #extra><el-button type="primary" @click="$router.push('/task')">返回任务列表</el-button></template>
-      </el-result>
+      <el-result icon="warning" title="任务不存在或无权访问" />
     </div>
 
     <template v-else-if="detail">
@@ -20,7 +18,6 @@
             </div>
           </div>
           <div class="toolbar">
-            <el-button :icon="Back" @click="$router.push('/task')">返回</el-button>
             <el-button type="success" :loading="running" @click="runNow">立即运行</el-button>
             <el-button type="danger" plain @click="stopCurrent">终止当前实例</el-button>
             <el-button plain @click="toggleEnable">{{ isEnabled ? '停用任务' : '启用任务' }}</el-button>
@@ -228,7 +225,7 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import { Back, Plus, Refresh } from '@element-plus/icons-vue'
+import { Plus, Refresh } from '@element-plus/icons-vue'
 import request from '@/api/request'
 import { confirmBox, fmtDateTime, fmtNumber, listOf, numOf, pick, tagType } from '@/api/helpers'
 

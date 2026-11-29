@@ -6,23 +6,38 @@
         <span>共享交换系统</span>
       </div>
       <el-menu
+        ref="menuRef"
         :default-active="activeMenu"
+        unique-opened
         router
         class="menu"
         background-color="#141c2f"
         text-color="#c5cde0"
         active-text-color="#ffffff"
       >
-        <el-menu-item v-for="item in menus" :key="item.path" :index="'/' + item.path">
+        <el-menu-item v-for="item in standaloneMenus" :key="item.path" :index="'/' + item.path">
           <el-icon><component :is="item.meta.icon || 'Menu'" /></el-icon>
           <span>{{ item.meta.title }}</span>
         </el-menu-item>
+        <el-sub-menu v-for="section in menuSections" :key="section.index" :index="section.index">
+          <template #title>
+            <el-icon><component :is="section.icon" /></el-icon>
+            <span>{{ section.title }}</span>
+          </template>
+          <el-menu-item v-for="item in section.items" :key="item.path" :index="'/' + item.path">
+            <el-icon><component :is="item.meta.icon || 'Menu'" /></el-icon>
+            <span>{{ item.meta.title }}</span>
+          </el-menu-item>
+        </el-sub-menu>
       </el-menu>
     </el-aside>
 
     <el-container>
       <el-header class="header">
         <div class="crumb">
+          <el-button v-if="backLink" :icon="ArrowLeft" text class="back-link" @click="router.push({ name: backLink.name })">
+            {{ backLink.label }}
+          </el-button>
           <el-breadcrumb separator="/">
             <el-breadcrumb-item>{{ roleName }}</el-breadcrumb-item>
             <el-breadcrumb-item>{{ route.meta.title || '工作台' }}</el-breadcrumb-item>
@@ -60,16 +75,22 @@
 </template>
 
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessageBox } from 'element-plus'
+import { ArrowLeft } from '@element-plus/icons-vue'
 import { useAuthStore } from '@/store/auth'
 import request from '@/api/request'
 
 const route = useRoute()
 const router = useRouter()
 const auth = useAuthStore()
+const menuRef = ref()
 const unread = ref(0)
+const backLink = computed(() => {
+  if (route.name === 'dashboard') return null
+  return route.meta.backLink || { name: 'dashboard', label: '返回工作台' }
+})
 
 const roleNames = {
   ADMIN: '系统管理员',
@@ -86,6 +107,15 @@ const MENU_ALIAS = {
   share: 'share-api',
   notify: 'message'
 }
+
+const MENU_SECTIONS = [
+  { index: 'section-data', title: '目录与数据', icon: 'Files', paths: ['catalog', 'catalog-manage', 'datasource', 'quality'] },
+  { index: 'section-exchange', title: '交换与共享', icon: 'Connection', paths: ['task', 'file', 'approval', 'share-api'] },
+  { index: 'section-security', title: '安全与审计', icon: 'Lock', paths: ['security', 'audit'] },
+  { index: 'section-system', title: '运维与系统', icon: 'Monitor', paths: ['monitor', 'message', 'user'] },
+]
+
+const groupedPaths = new Set(MENU_SECTIONS.flatMap((section) => section.paths))
 
 const menus = computed(() => {
   const layout = router.getRoutes().find((r) => r.path === '/')
@@ -114,11 +144,33 @@ const menus = computed(() => {
   return children.filter((r) => auth.hasPerm(r.meta?.perm))
 })
 
+const standaloneMenus = computed(() => menus.value.filter((item) => !groupedPaths.has(item.path)))
+const menuSections = computed(() => {
+  const menusByPath = new Map(menus.value.map((item) => [item.path, item]))
+  return MENU_SECTIONS.map((section) => ({
+    ...section,
+    items: section.paths.map((path) => menusByPath.get(path)).filter(Boolean),
+  })).filter((section) => section.items.length)
+})
+
 const activeMenu = computed(() => {
   const path = route.path
   const match = menus.value.find((m) => path === '/' + m.path || path.startsWith('/' + m.path + '/'))
   return match ? '/' + match.path : path
 })
+
+const activeSection = computed(() =>
+  menuSections.value.find((section) => section.items.some((item) => '/' + item.path === activeMenu.value))?.index
+)
+
+watch([menuRef, activeSection, () => route.path], ([menu, section]) => {
+  if (!menu) return
+  if (section) {
+    menu.open(section)
+  } else {
+    menuSections.value.forEach(({ index }) => menu.close(index))
+  }
+}, { flush: 'post' })
 
 async function loadUnread() {
   if (!auth.hasPerm('notify:read')) return
@@ -167,6 +219,7 @@ onMounted(async () => {
 }
 .logo {
   height: 56px;
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -181,6 +234,17 @@ onMounted(async () => {
   flex: 1;
   overflow-y: auto;
 }
+.menu :deep(.el-sub-menu .el-menu-item) {
+  min-width: 0;
+  height: 44px;
+  padding-right: 12px;
+}
+.menu :deep(.el-sub-menu .el-menu-item.is-active) {
+  background-color: #23385c;
+}
+.menu :deep(.el-sub-menu.is-active > .el-sub-menu__title) {
+  color: #fff;
+}
 .header {
   height: 56px;
   background: #fff;
@@ -188,6 +252,14 @@ onMounted(async () => {
   display: flex;
   align-items: center;
   justify-content: space-between;
+}
+.crumb {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.back-link {
+  flex: none;
 }
 .actions {
   display: flex;

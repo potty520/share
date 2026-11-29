@@ -1,11 +1,7 @@
 <template>
   <div v-loading="loading">
     <div v-if="!detail && !loading">
-      <el-result icon="warning" title="资源不存在或无权访问" sub-title="请返回数据目录重新选择">
-        <template #extra>
-          <el-button type="primary" @click="$router.push('/catalog')">返回数据目录</el-button>
-        </template>
-      </el-result>
+      <el-result icon="warning" title="资源不存在或无权访问" sub-title="请返回数据目录重新选择" />
     </div>
 
     <template v-else-if="detail">
@@ -27,7 +23,6 @@
             </p>
           </div>
           <div class="toolbar">
-            <el-button :icon="Back" @click="$router.back()">返回</el-button>
             <el-button type="primary" :disabled="!canApply" @click="openApply">申请共享</el-button>
             <el-button v-if="canManage" plain @click="$router.push('/catalog-manage')">编目维护</el-button>
             <el-button v-if="canManage" type="success" plain @click="openMaterialize">物化</el-button>
@@ -169,7 +164,7 @@
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { Back, Refresh } from '@element-plus/icons-vue'
+import { Refresh } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
 import request from '@/api/request'
 import { useAuthStore } from '@/store/auth'

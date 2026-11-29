@@ -1,9 +1,7 @@
 <template>
   <div v-loading="loading">
     <div v-if="!detail && !loading">
-      <el-result icon="warning" title="服务不存在或无权访问">
-        <template #extra><el-button type="primary" @click="$router.push('/share-api')">返回服务列表</el-button></template>
-      </el-result>
+      <el-result icon="warning" title="服务不存在或无权访问" />
     </div>
 
     <template v-else-if="detail">
@@ -20,7 +18,6 @@
             </div>
           </div>
           <div class="toolbar">
-            <el-button :icon="Back" @click="$router.push('/share-api')">返回</el-button>
             <el-button v-if="isOnline" type="warning" plain @click="toggleOnline(false)">下线</el-button>
             <el-button v-else type="success" @click="toggleOnline(true)">上线</el-button>
             <el-button type="primary" :icon="CopyDocument" @click="copyUrl">复制调用地址</el-button>
@@ -226,7 +223,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import { Back, CopyDocument, Download, VideoPlay, Refresh } from '@element-plus/icons-vue'
+import { CopyDocument, Download, VideoPlay, Refresh } from '@element-plus/icons-vue'
 import * as echarts from 'echarts'
 import request from '@/api/request'
 import { autoResize, fmtDateTime, fmtNumber, listOf, numOf, pick, saveBlob, tagType, toSeries } from '@/api/helpers'

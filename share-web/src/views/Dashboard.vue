@@ -150,7 +150,6 @@ const stats = reactive({
   pendingApproval: '-',
   apiTotal: '-',
   alarmTotal: '-',
-  nodeOnline: '-',
   todayExchange: 0,
   platformOk: false
 })
@@ -188,7 +187,6 @@ const statCards = computed(() => [
   { label: '待办审批', value: fmtNumber(stats.pendingApproval), hint: '待我处理' },
   { label: '共享 API', value: fmtNumber(stats.apiTotal), hint: '共享服务总数' },
   { label: '活跃告警', value: fmtNumber(stats.alarmTotal), hint: '未确认告警' },
-  { label: '在线节点', value: fmtNumber(stats.nodeOnline), hint: '前置交换节点' },
   { label: '今日交换量', value: fmtNumber(stats.todayExchange), hint: '批次/调用次数' }
 ])
 
@@ -354,7 +352,6 @@ async function loadMonitorOverview() {
     const res = await request.get('/monitor/v1/overview')
     const d = res.data || {}
     stats.alarmTotal = pick(d, ['openAlarmCount', 'alarmCount', 'activeAlarms', 'unackAlarmCount'], '-')
-    stats.nodeOnline = pick(d, ['nodeOnline', 'onlineNodes', 'onlineNodeCount'], '-')
     stats.platformOk = numOf(pick(d, ['openAlarmCount', 'alarmCount', 'activeAlarms'], 0)) === 0
     stats.todayExchange = pick(d, ['todayExchangeRows', 'todayExchange', 'exchangeCount'], 0)
   } catch (e) {

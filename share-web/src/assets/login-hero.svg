@@ -26,10 +26,10 @@
     <pattern id="dots" width="26" height="26" patternUnits="userSpaceOnUse">
       <circle cx="1.6" cy="1.6" r="1.4" fill="#ffffff" fill-opacity="0.14"/>
     </pattern>
-    <path id="route-tl" d="M198 104 C244 126 278 160 310 196"/>
-    <path id="route-tr" d="M422 104 C378 126 344 160 310 196"/>
-    <path id="route-bl" d="M198 316 C244 294 278 262 310 224"/>
-    <path id="route-br" d="M422 316 C378 294 344 262 310 224"/>
+    <path id="route-tl" d="M220 104 C252 126 278 160 310 196"/>
+    <path id="route-tr" d="M400 104 C368 126 342 160 310 196"/>
+    <path id="route-bl" d="M220 316 C252 294 278 262 310 224"/>
+    <path id="route-br" d="M400 316 C368 294 342 262 310 224"/>
   </defs>
 
   <!-- 背景：点阵与光晕 -->
@@ -80,47 +80,47 @@
 
   <!-- 卫星卡片：数据库 -->
   <g>
-    <rect x="60" y="58" width="140" height="78" rx="14" fill="url(#card)" stroke="#ffffff" stroke-opacity="0.28"/>
-    <g transform="translate(78 76)" stroke="#bae6fd" stroke-width="1.8" stroke-linecap="round">
+    <rect x="40" y="58" width="180" height="78" rx="14" fill="url(#card)" stroke="#ffffff" stroke-opacity="0.28"/>
+    <g transform="translate(58 76)" stroke="#bae6fd" stroke-width="1.8" stroke-linecap="round">
       <ellipse cx="14" cy="5.5" rx="12" ry="4.4" fill="#bae6fd" fill-opacity="0.25"/>
       <path d="M2 5.5v15c0 2.4 5.4 4.4 12 4.4s12-2 12-4.4v-15"/>
       <path d="M2 12.5c0 2.4 5.4 4.4 12 4.4s12-2 12-4.4"/>
     </g>
-    <text x="124" y="90" fill="#ffffff" font-size="14" font-weight="600" font-family="'Microsoft YaHei','PingFang SC',Arial,sans-serif">业务数据库</text>
-    <text x="124" y="110" fill="#c7d2fe" font-size="10.5" font-family="'Microsoft YaHei','PingFang SC',Arial,sans-serif">MySQL · 达梦 · 金仓</text>
+    <text x="96" y="90" fill="#ffffff" font-size="14" font-weight="600" font-family="'Microsoft YaHei','PingFang SC',Arial,sans-serif">业务数据库</text>
+    <text x="96" y="110" fill="#c7d2fe" font-size="11.5" font-family="'Microsoft YaHei','PingFang SC',Arial,sans-serif">MySQL · 达梦 · 金仓</text>
   </g>
 
   <!-- 卫星卡片：文件库 -->
   <g>
-    <rect x="420" y="58" width="140" height="78" rx="14" fill="url(#card)" stroke="#ffffff" stroke-opacity="0.28"/>
-    <g transform="translate(438 74)" stroke="#bae6fd" stroke-width="1.8" stroke-linejoin="round">
+    <rect x="400" y="58" width="180" height="78" rx="14" fill="url(#card)" stroke="#ffffff" stroke-opacity="0.28"/>
+    <g transform="translate(418 74)" stroke="#bae6fd" stroke-width="1.8" stroke-linejoin="round">
       <path d="M3 1h11l6 6v19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V3a2 2 0 0 1 2-2z" fill="#bae6fd" fill-opacity="0.18"/>
       <path d="M14 1v6h6"/>
       <path d="M6 13h10M6 17.5h10M6 22h6"/>
     </g>
-    <text x="484" y="90" fill="#ffffff" font-size="14" font-weight="600" font-family="'Microsoft YaHei','PingFang SC',Arial,sans-serif">文件交换区</text>
-    <text x="484" y="110" fill="#c7d2fe" font-size="10.5" font-family="'Microsoft YaHei','PingFang SC',Arial,sans-serif">SFTP · MinIO · 分片</text>
+    <text x="456" y="90" fill="#ffffff" font-size="14" font-weight="600" font-family="'Microsoft YaHei','PingFang SC',Arial,sans-serif">文件交换区</text>
+    <text x="456" y="110" fill="#c7d2fe" font-size="11.5" font-family="'Microsoft YaHei','PingFang SC',Arial,sans-serif">SFTP · MinIO · 分片</text>
   </g>
 
   <!-- 卫星卡片：共享服务 -->
   <g>
-    <rect x="60" y="286" width="140" height="78" rx="14" fill="url(#card)" stroke="#ffffff" stroke-opacity="0.28"/>
-    <g transform="translate(80 302)" stroke="#bae6fd" stroke-width="1.8" stroke-linecap="round" fill="none">
+    <rect x="40" y="286" width="180" height="78" rx="14" fill="url(#card)" stroke="#ffffff" stroke-opacity="0.28"/>
+    <g transform="translate(60 302)" stroke="#bae6fd" stroke-width="1.8" stroke-linecap="round" fill="none">
       <path d="M9 6 3 12l6 6M19 6l6 6-6 6M16 3l-4 18"/>
     </g>
-    <text x="124" y="318" fill="#ffffff" font-size="14" font-weight="600" font-family="'Microsoft YaHei','PingFang SC',Arial,sans-serif">共享服务</text>
-    <text x="124" y="338" fill="#c7d2fe" font-size="10.5" font-family="'Microsoft YaHei','PingFang SC',Arial,sans-serif">API 网关 · 限流</text>
+    <text x="96" y="318" fill="#ffffff" font-size="14" font-weight="600" font-family="'Microsoft YaHei','PingFang SC',Arial,sans-serif">共享服务</text>
+    <text x="96" y="338" fill="#c7d2fe" font-size="11.5" font-family="'Microsoft YaHei','PingFang SC',Arial,sans-serif">API 网关 · 限流</text>
   </g>
 
   <!-- 卫星卡片：安全管控 -->
   <g>
-    <rect x="420" y="286" width="140" height="78" rx="14" fill="url(#card)" stroke="#ffffff" stroke-opacity="0.28"/>
-    <g transform="translate(440 300)" stroke="#bae6fd" stroke-width="1.8" stroke-linejoin="round">
+    <rect x="400" y="286" width="180" height="78" rx="14" fill="url(#card)" stroke="#ffffff" stroke-opacity="0.28"/>
+    <g transform="translate(420 300)" stroke="#bae6fd" stroke-width="1.8" stroke-linejoin="round">
       <path d="M11 1 2 5v8c0 7 4.6 12 9 14 4.4-2 9-7 9-14V5z" fill="#bae6fd" fill-opacity="0.18"/>
       <path d="m7 12 3.2 3.2L16 8.5"/>
     </g>
-    <text x="484" y="318" fill="#ffffff" font-size="14" font-weight="600" font-family="'Microsoft YaHei','PingFang SC',Arial,sans-serif">安全管控</text>
-    <text x="484" y="338" fill="#c7d2fe" font-size="10.5" font-family="'Microsoft YaHei','PingFang SC',Arial,sans-serif">分级 · 脱敏 · 审计</text>
+    <text x="456" y="318" fill="#ffffff" font-size="14" font-weight="600" font-family="'Microsoft YaHei','PingFang SC',Arial,sans-serif">安全管控</text>
+    <text x="456" y="338" fill="#c7d2fe" font-size="11.5" font-family="'Microsoft YaHei','PingFang SC',Arial,sans-serif">分级 · 脱敏 · 审计</text>
   </g>
 
   <!-- 装饰粒子 -->
